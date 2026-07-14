@@ -1,0 +1,4 @@
+1,Neeraj,PREMIUM
+2,Alice,BASIC
+3,Bob,VIP
+4,Charlie,PREMIUM

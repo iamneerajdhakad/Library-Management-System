@@ -1,0 +1,5 @@
+1,Clean Code,9780132350884,Robert C. Martin,Programming,true
+2,Effective Java,9780134685991,Joshua Bloch,Programming,false
+3,Design Patterns,9780201633610,Gang of Four,Programming,false
+4,Atomic Habits,9780735211292,James Clear,Self Help,true
+5,The Pragmatic Programmer,9780201616224,Andrew Hunt,Programming,true
