@@ -37,12 +37,12 @@ public class Library {
 
     public void addBook(Book book){
         if (book == null)   throw new IllegalArgumentException("Book cannot be null");
-        for (Book existingBook : books) {
-            if (existingBook.getBookId() == book.getBookId()) {
-                throw new IllegalArgumentException(
-                        "Book with ID " + book.getBookId() + " already exists."
-                );
-            }
+        if (books.stream()
+                .anyMatch(existingBook ->
+                        existingBook.getBookId() == book.getBookId())) {
+            throw new IllegalArgumentException(
+                    "Book with ID " + book.getBookId() + " already exists."
+            );
         }
         books.add(book);
     }
@@ -57,12 +57,12 @@ public class Library {
 
     public void registerMember(Member member){
         if (member == null)   throw new IllegalArgumentException("Member can't be null");
-        for (Member existingMember : members){
-            if (existingMember.getMemberId() == member.getMemberId()) {
+
+        if(members.stream()
+                .anyMatch(existingMember -> existingMember.getMemberId() == member.getMemberId())){
                 throw new IllegalArgumentException(
                         "Member with ID " + member.getMemberId() + " already exists."
                 );
-            }
         }
         members.add(member);
     }
@@ -77,13 +77,13 @@ public class Library {
 
     public void addLoan(Loan loan){
         if (loan == null)   throw new IllegalArgumentException("Loan can't be null");
-        for (Loan existingLoan : loans){
-            if(existingLoan.getLoanId() == loan.getLoanId()){
+        if(loans.stream()
+                        .anyMatch(existingLoan -> existingLoan.getLoanId() == loan.getLoanId())){
                 throw new IllegalArgumentException(
                         "Loan with ID " + loan.getLoanId() + " already exists."
                 );
-            }
         }
+
         loans.add(loan);
     }
     public void importLoans(List<Loan> loans){
@@ -136,31 +136,24 @@ public class Library {
     }
 
     private int countActiveLoans(){
-        int count = 0;
-        for(Loan existingLoan : loans){
-            if(existingLoan.isActive()){
-                count++;
-            }
-        }
-        return count;
+        return (int) loans.stream()
+                .filter(Loan::isActive)
+                .count();
     }
 
     private Book findBookById(int bookId){
-        for (Book existingBook : books){
-            if(existingBook.getBookId()==bookId){
-                return existingBook;
-            }
-        }
-        throw new BookNotFoundException("Book with ID " + bookId + " was not found.");
+        return books.stream()
+                .filter(book -> book.getBookId() == bookId)
+                .findFirst()
+                .orElseThrow(() -> new BookNotFoundException("Book with ID " + bookId + " was not found."));
+
     }
 
     private Member findMemberById(int memberId){
-        for (Member existingMember : members){
-            if(existingMember.getMemberId()==memberId){
-                return existingMember;
-            }
-        }
-        throw new MemberNotFoundException("Member with ID " + memberId + " was not found." );
+        return members.stream()
+                .filter(member -> member.getMemberId() == memberId)
+                .findFirst()
+                .orElseThrow(() -> new MemberNotFoundException("Member with ID " + memberId + " was not found."));
     }
 
     private void validateBorrowRequest(Book book,Member member){
@@ -173,22 +166,17 @@ public class Library {
     }
 
     private int countBorrowedBooks(){
-        int count = 0;
-        for(Book existingBook : books){
-            if(!existingBook.isAvailable()){
-                count++;
-            }
-        }
-        return count;
+        return (int) books.stream()
+                .filter(book -> !book.isAvailable())
+                .count();
     }
 
     private Loan findActiveLoanByBook(Book book){
-        for (Loan existingLoan : loans){
-            if(existingLoan.getBook() == book && existingLoan.isActive()){
-                return existingLoan;
-            }
-        }
-        throw new LoanNotFoundException("No such loan exists for book with ID: " + book.getBookId());
+
+        return loans.stream()
+                .filter(loan -> loan.getBook() == book && loan.isActive())
+                .findFirst()
+                .orElseThrow(()->new LoanNotFoundException("No such loan exists for book with ID: " + book.getBookId()));
     }
 
     public int getActiveLoanCount(Member member){
@@ -197,24 +185,16 @@ public class Library {
                     "Member cannot be null."
             );
         }
-        int activeLoans=0;
-        for (Loan existingLoan : loans){
-            if(existingLoan.getMember() == member && existingLoan.isActive()){
-                activeLoans++;
-            }
-        }
-        return activeLoans;
+        return (int) loans.stream()
+                .filter(loan -> loan.getMember() == member && loan.isActive())
+                .count();
     }
 
     private void initializeNextLoanId() {
-        int maxLoanId = 0;
 
-        for (Loan loan : loans) {
-            if (loan.getLoanId() > maxLoanId) {
-                maxLoanId = loan.getLoanId();
-            }
-        }
-
-        nextLoanId = maxLoanId + 1;
+        nextLoanId = loans.stream()
+                .mapToInt(Loan::getLoanId)
+                .max()
+                .orElse(0) + 1;
     }
 }

@@ -11,6 +11,7 @@ import java.time.DateTimeException;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Function;
 
 public class LibraryStorage {
 
@@ -26,87 +27,69 @@ public class LibraryStorage {
         this.loanFile = loanFile;
     }
 
-    public void saveBooks(List<Book> books) {
-        if (books == null) {
+
+    private <T> void saveEntities(
+            final List<T> entities,
+            final Function<T, String> serializer,
+            final String fileName,
+            final String entityName)
+    {
+        if (entities == null) {
             throw new IllegalArgumentException(
-                    "Books list cannot be null."
+                    "Entities list cannot be null."
             );
         }
-        try (BufferedWriter writer = new BufferedWriter(new FileWriter(bookFile));){
-            for (Book book : books){
-                writer.write(book.toCSV() + System.lineSeparator());
+
+        try (BufferedWriter writer = new BufferedWriter(new FileWriter(fileName))) {
+            for (T entity : entities) {
+                writer.write(serializer.apply(entity));
+                writer.newLine();
             }
-        } catch (IOException e) {
-            throw new LibraryStorageException("Failed to save books to " + bookFile, e);
         }
+        catch (IOException e) {
+            throw new LibraryStorageException("Failed to save " + entityName + " to " + fileName, e);
+        }
+    }
+
+    public void saveBooks(List<Book> books) {
+        saveEntities(books,Book::toCSV,bookFile,"Books");
     }
 
     public void saveMembers(List<Member> members) {
-        if (members == null) {
-            throw new IllegalArgumentException(
-                    "Members list cannot be null."
-            );
-        }
-        try (BufferedWriter  writer = new BufferedWriter(new FileWriter(memberFile));){
-            for (Member member : members){
-                writer.write(member.toCSV() + System.lineSeparator());
-            }
-        }
-        catch (IOException e){
-            throw new LibraryStorageException("Failed to save members to " + memberFile, e);
-        }
-    }
-
-    public List<Book> loadBooks() {
-        final List<Book>  books = new ArrayList<>();
-        String line;
-        try (BufferedReader reader = new BufferedReader(new FileReader(bookFile));){
-            while((line = reader.readLine()) != null){
-                final Book book = Book.fromCSV(line);
-                books.add(book);
-            }
-        }
-        catch (FileNotFoundException e) {
-            return books;
-        }
-        catch (IOException e) {
-            throw new LibraryStorageException("Failed to load books from " + bookFile, e);
-        }
-        return books;
-    }
-
-    public List<Member> loadMembers() {
-        final List<Member> members = new ArrayList<>();
-        String line;
-        try (BufferedReader reader = new BufferedReader(new FileReader(memberFile))){
-            while((line = reader.readLine()) != null){
-                final Member member = Member.fromCSV(line);
-                members.add(member);
-            }
-        }
-        catch (FileNotFoundException e) {
-            return members;
-        }
-        catch (IOException e) {
-            throw new LibraryStorageException("Failed to load members from " + memberFile, e);
-        }
-        return members;
+        saveEntities(members,Member::toCSV,memberFile,"members");
     }
 
     public void saveLoans(List<Loan> loans) {
-        if (loans == null) {
-            throw new IllegalArgumentException(
-                    "Loans list cannot be null."
-            );
-        }
-        try (BufferedWriter  writer = new BufferedWriter(new FileWriter(loanFile));){
-            for (Loan loan : loans){
-                writer.write(loan.toCSV() + System.lineSeparator());
+        saveEntities(loans,Loan::toCSV,loanFile,"loans");
+    }
+
+    private <T> List<T> loadEntities(
+            String fileName,
+            Function<String, T> parser){
+        List<T> entities = new ArrayList<>();
+
+        try (BufferedReader reader = new BufferedReader(new FileReader(fileName))){
+            String line;
+            while ((line = reader.readLine()) != null){
+                entities.add(parser.apply(line));
             }
         }
-        catch (IOException e){
-            throw new LibraryStorageException("Failed to save loans to " + loanFile, e);
+        catch (FileNotFoundException e){
+            return entities;
         }
+        catch (IOException e){
+            throw new LibraryStorageException("Failed to load entities from " + fileName, e);
+        }
+
+        return entities;
+    }
+
+    public List<Book> loadBooks() {
+        return loadEntities(bookFile,Book::fromCSV);
+    }
+
+    public List<Member> loadMembers() {
+        return loadEntities(memberFile,Member::fromCSV);
     }
 
     public List<Loan> loadLoans(List<Book> books,List<Member> members) {
@@ -134,25 +117,30 @@ public class LibraryStorage {
     }
 
     private Book findBookById(int bookId, List<Book> books) {
-        for (Book book : books) {
-            if (book.getBookId() == bookId) {
-                return book;
-            }
-        }
-        throw new LibraryStorageException(
-                "Book with ID " + bookId + " referenced by a loan was not found."
-        );
+
+        return books.stream()
+                .filter(book -> book.getBookId() == bookId)
+                .findFirst()
+                .orElseThrow(()->
+                        new LibraryStorageException(
+                            "Book with ID "
+                                    + bookId
+                                    + " referenced by a loan was not found."
+                        )
+                );
     }
 
     private Member findMemberById(int memberId, List<Member> members) {
-        for (Member member : members) {
-            if (member.getMemberId() == memberId) {
-                return member;
-            }
-        }
-        throw new LibraryStorageException(
-                "Member with ID " + memberId + " referenced by a loan was not found."
-        );
+        return members.stream()
+                .filter(member -> member.getMemberId()==memberId)
+                .findFirst()
+                .orElseThrow(()->
+                        new LibraryStorageException(
+                            "Member with ID "
+                                    + memberId
+                                    + " referenced by a loan was not found."
+                        )
+                );
     }
 
     private Loan parseLoan(String csv,List<Book> books,List<Member> members){
